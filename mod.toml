@@ -1,0 +1,7 @@
+id = "KsaDlss"
+name = "KsaDlss"
+version = "0.1.0"
+description = "Development scaffold for DLSS 4.5 Super Resolution and DLSS Frame Generation."
+
+[StarMap]
+EntryAssembly = "KsaDlss"

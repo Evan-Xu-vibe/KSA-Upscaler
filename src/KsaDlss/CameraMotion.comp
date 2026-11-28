@@ -1,0 +1,20 @@
+#version 450
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=1, binding=0, rg16f) uniform writeonly image2D motion;
+layout(set=1, binding=1) uniform sampler2D sceneDepth;
+layout(push_constant) uniform History { mat4 surface; mat4 sky; } history;
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 extent = imageSize(motion);
+    if (any(greaterThanEqual(pixel, extent))) return;
+    vec2 uv = (vec2(pixel) + 0.5) / vec2(extent);
+    float depth = texelFetch(sceneDepth, pixel, 0).r;
+    vec4 clip = vec4(uv * 2.0 - 1.0, depth, 1.0);
+    vec4 previous = (depth == 0.0 ? history.sky : history.surface) * clip;
+    vec2 delta = vec2(0.0);
+    if (previous.w > 0.0) {
+        delta = (previous.xy / previous.w - clip.xy) * 0.5 * vec2(extent);
+        if (any(isnan(delta)) || any(isinf(delta)) || any(greaterThan(abs(delta), vec2(65504)))) delta = vec2(0.0);
+    }
+    imageStore(motion, pixel, vec4(delta, 0, 0));
+}

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0</Version>
+    <StarMapApiPath Condition="'$(StarMapApiPath)' == ''">$(MSBuildThisFileDirectory)../../.deps/StarMap-0.5.4/StarMap.API.dll</StarMapApiPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Brutal.Glfw" HintPath="$(KsaDirectory)/Brutal.Glfw.dll" Private="false" />
+    <Reference Include="Brutal.Core" HintPath="$(KsaDirectory)/Brutal.Core.dll" Private="false" />
+    <Reference Include="Brutal.ShaderC" HintPath="$(KsaDirectory)/Brutal.ShaderC.dll" Private="false" />
+    <Reference Include="Brutal.Render.Common" HintPath="$(KsaDirectory)/Brutal.Render.Common.dll" Private="false" />
+    <Reference Include="Planet.Core" HintPath="$(KsaDirectory)/Planet.Core.dll" Private="false" />
+    <Reference Include="Brutal.Vulkan.Vma" HintPath="$(KsaDirectory)/Brutal.Vulkan.Vma.dll" Private="false" />
+    <Reference Include="Brutal.Memory" HintPath="$(KsaDirectory)/Brutal.Memory.dll" Private="false" />
+    <Reference Include="Planet.Render.Core" HintPath="$(KsaDirectory)/Planet.Render.Core.dll" Private="false" />
+    <Reference Include="KSA" HintPath="$(KsaDirectory)/KSA.dll" Private="false" />
+    <Reference Include="StarMap.API" HintPath="$(StarMapApiPath)" Private="false" />
+    <Reference Include="0Harmony" HintPath="$([System.IO.Path]::GetDirectoryName('$(StarMapApiPath)'))/0Harmony.dll" Private="false" />
+    <Reference Include="Brutal.Numerics" HintPath="$(KsaDirectory)/Brutal.Numerics.dll" Private="false" />
+    <Reference Include="Brutal.Vulkan" HintPath="$(KsaDirectory)/Brutal.Vulkan.dll" Private="false" />
+    <Reference Include="Brutal.Vulkan.Abstractions" HintPath="$(KsaDirectory)/Brutal.Vulkan.Abstractions.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CheckGameReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(KsaDirectory)' == '' or !Exists('$(KsaDirectory)/KSA.dll')"
+           Text="Supply the game directory with -p:KsaDirectory=&quot;path to the KSA installation&quot;." />
+    <Error Condition="!Exists('$(StarMapApiPath)')"
+           Text="StarMap.API.dll is missing. Run setup.ps1 or pass -p:StarMapApiPath=&quot;path to StarMap.API.dll&quot;." />
+  </Target>
+</Project>
