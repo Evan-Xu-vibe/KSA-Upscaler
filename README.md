@@ -1,66 +1,68 @@
 # KSA-Upscaler
 
-《Kitten Space Agency》（KSA）的 Windows x64 超分辨率与帧生成 Mod，基于 [StarMap](https://github.com/StarMapLoader/StarMap) 加载，目前已接入 **NVIDIA DLSS 4.5 超分辨率（Super Resolution）** 与 **DLSS 2× 帧生成（Frame Generation）**。
+**English** | [简体中文](./README.zh-CN.md)
 
-## 核心特性
+A Windows x64 upscaling and frame generation mod for *Kitten Space Agency* (KSA), loaded via [StarMap](https://github.com/StarMapLoader/StarMap). It currently integrates **NVIDIA DLSS 4.5 Super Resolution** and **DLSS 2× Frame Generation**.
 
-- **DLSS 超分辨率（NGX / Vulkan）**：默认使用 `Quality` 档位与模型预设 `M`（约 2/3 内部渲染分辨率，例如 2560×1440 输出对应 1707×960 场景渲染），输入包含 HDR 场景颜色、反向深度、低分辨率运动矢量与 32 相投影抖动，并将全分辨率输出送回游戏色调映射与 HUD 合成。
-- **DLSS 2× 帧生成（Streamline）**：基于 NVIDIA Streamline 从主视口提取深度、运动矢量、相机参数与全分辨率无 HUD 场景颜色，在 SDR 透视场景中启用 2× 插帧；HDR、正交视图及游戏原生缩放自动回退原始帧呈现。
-- **自研相机与船体运动矢量管线**：在主视口抗锯齿前读取场景深度生成 `RG16F` 相机运动矢量（天空仅计相机旋转），并自动修正飞行主视口内不透明船体的刚体运动；多船同屏时按部件实例范围重绘深度匹配并写入各自运动矢量（编辑器、缺少连续历史的船体及未覆盖透明材质沿用相机运动矢量）。
-- **实时快捷键切换与 A/B 对照**：支持游戏内一键切换档位、对比 DLSS 与同分辨率游戏缩放，以及独立开关帧生成。
+## Key Features
 
-## 游戏内快捷键
+- **DLSS Super Resolution (NGX / Vulkan)**: Uses `Quality` mode and model preset `M` by default (~2/3 internal render resolution, e.g. 1707×960 scene rendering for 2560×1440 output). Feeds HDR scene color, reverse-Z depth, low-resolution motion vectors, and 32-phase projection jitter into NGX, then returns the full-resolution output to the game's tonemapping and HUD compositing pass.
+- **DLSS 2× Frame Generation (Streamline)**: Uses NVIDIA Streamline to extract depth, motion vectors, camera parameters, and full-resolution HUD-less scene color from the main viewport, enabling 2× frame interpolation in SDR perspective views. HDR, orthographic views, and native game scaling automatically fall back to original frame presentation.
+- **Custom Camera & Vessel Motion Vector Pipeline**: Reads scene depth before main-viewport anti-aliasing to generate `RG16F` camera motion vectors (sky uses camera rotation only) and automatically corrects rigid-body motion for opaque vessels in the main flight viewport. When multiple vessels are on screen, depth is redrawn per part instance range to match and write per-vessel motion vectors (editor views, vessels without continuous history, and uncovered transparent materials fall back to camera motion vectors).
+- **Live Hotkey Toggling & A/B Comparison**: Switch DLSS presets, compare DLSS against native game scaling at the same internal render resolution, and toggle Frame Generation independently in-game.
 
-游戏窗口处于焦点状态时可使用以下快捷键：
+## In-Game Hotkeys
 
-| 按键 | 功能 |
+The following hotkeys are active while the game window is focused:
+
+| Key | Action |
 | --- | --- |
-| `F8` | 在当前档位的 DLSS 与同内部渲染尺寸的游戏原生缩放之间切换 |
-| `F9` | 循环切换 DLSS 档位：`Quality` → `Balanced` → `Performance` → `Quality`（按 NGX 推荐尺寸重建场景并重置历史） |
-| `F10` | 在帧生成模式下单独开关 DLSS 2× 帧生成（仅 SDR 透视场景生效） |
+| `F8` | Toggle between DLSS (at the current preset) and native game scaling at the same internal render size |
+| `F9` | Cycle DLSS presets: `Quality` → `Balanced` → `Performance` → `Quality` (rebuilds scene targets to NGX-recommended dimensions and resets history) |
+| `F10` | Independently toggle DLSS 2× Frame Generation while Frame Generation mode is enabled (active in SDR perspective views only) |
 
-## 环境要求
+## Requirements
 
-- **操作系统**：Windows x64
-- **构建工具**：PowerShell 7.4+、.NET 10 SDK、Visual Studio C++ x64 工具链、CMake 3.23+、Git
-- **开发基线**：KSA `2026.11.25.5949`、StarMap `0.5.4`
-- **显卡与驱动**：支持 DLSS / DLSS Frame Generation 的 NVIDIA RTX 显卡及对应驱动
+- **OS**: Windows x64
+- **Build Tools**: PowerShell 7.4+, .NET 10 SDK, Visual Studio C++ x64 toolchain, CMake 3.23+, Git
+- **Development Baseline**: KSA `2026.11.25.5949`, StarMap `0.5.4`
+- **GPU & Driver**: NVIDIA RTX GPU and driver with DLSS / DLSS Frame Generation support
 
-## 构建与打包
+## Build & Package
 
-### 1. 拉取依赖
+### 1. Fetch Dependencies
 
-首次构建需要联网运行 `setup.ps1`，脚本会从官方渠道下载依赖并校验 SHA-256 及 Git 提交哈希：
+For the first build, run `setup.ps1` with internet access to download dependencies from official sources and verify SHA-256 checksums and Git commit hashes:
 
 ```powershell
 .\setup.ps1
 ```
 
-| 依赖 | 项目内路径 | 用途 |
+| Dependency | Local Path | Purpose |
 | --- | --- | --- |
-| StarMap 0.5.4 | `.deps/StarMap-0.5.4` | C# 编译引用（`StarMap.API.dll`、`0Harmony.dll`） |
-| Vulkan SDK 1.4.363.1 | `.deps/VulkanSDK-1.4.363.1` | Vulkan 头文件、导入库与开发工具（LunarG 仅复制模式） |
-| NVIDIA DLSS SDK 310.9.16 | `.deps/DLSS-310.9.16` | Windows x64 超分头文件、NGX 静态库及开发/发行版运行库 |
-| NVIDIA Streamline SDK 2.14.16 | `.deps/Streamline-2.14.16` | 帧生成头文件、导入库及运行库 |
+| StarMap 0.5.4 | `.deps/StarMap-0.5.4` | C# compile references (`StarMap.API.dll`, `0Harmony.dll`) |
+| Vulkan SDK 1.4.363.1 | `.deps/VulkanSDK-1.4.363.1` | Vulkan headers, import libraries, and dev tools (LunarG copy-only mode) |
+| NVIDIA DLSS SDK 310.9.16 | `.deps/DLSS-310.9.16` | Windows x64 Super Resolution headers, NGX static lib, and dev/release runtimes |
+| NVIDIA Streamline SDK 2.14.16 | `.deps/Streamline-2.14.16` | Frame Generation headers, import libraries, and runtimes |
 
-### 2. 编译打包
+### 2. Compile & Package
 
 ```powershell
 .\build.ps1
 ```
 
-`build.ps1` 默认从 `E:\Software\Kitten Space Agency` 读取游戏程序集；若游戏安装在其他路径，可通过参数指定：
+By default, `build.ps1` reads game assemblies from `E:\Software\Kitten Space Agency`. If the game is installed elsewhere, pass `-KsaDirectory`:
 
 ```powershell
 .\build.ps1 -KsaDirectory 'D:\Games\Kitten Space Agency'
 ```
 
-构建产物位于 `artifacts\KsaDlss.zip`，压缩包顶层的 `KsaDlss` 文件夹包含 Mod 清单、托管与原生 DLL、运动矢量计算着色器以及 NVIDIA 运行库与许可证文件。
+The build output is written to `artifacts\KsaDlss.zip`. Its top-level `KsaDlss` folder contains the mod manifest, managed and native DLLs, motion-vector compute shaders, and NVIDIA runtime libraries and license files.
 
-## 安装与使用
+## Installation & Usage
 
-1. 解压 `artifacts\KsaDlss.zip`，将 `KsaDlss` 文件夹复制到 StarMap 测试配置的 `mods` 目录。
-2. 在该配置的 `manifest.toml` 中启用 Mod：
+1. Extract `artifacts\KsaDlss.zip` and copy the `KsaDlss` folder into the `mods` directory of your StarMap test profile.
+2. Enable the mod in that profile's `manifest.toml`:
 
 ```toml
 [[mods]]
@@ -68,41 +70,41 @@ id = "KsaDlss"
 enabled = true
 ```
 
-3. 启动前在 PowerShell 中按需设置环境变量，再通过 StarMap 启动 KSA：
-   - **默认模式**（未设置开关）：仅加载入口并输出诊断日志，启动控制台可见 `[KsaDlss] Scaffold loaded. Native bridge ABI 3.`。
-   - **启用 DLSS 超分**：`$env:KSA_DLSS_NGX = '1'`（重启默认使用 `Quality` 模式）。
-   - **启用 DLSS 超分 + 2× 帧生成**：同时设置 `$env:KSA_DLSS_NGX = '1'` 与 `$env:KSA_DLSS_FG_2X = '1'`（游戏失焦时驱动可能暂停插帧；日志 `FG window` 按每 120 次成功呈现汇总 Streamline 报告帧数）。
+3. Set environment variables in PowerShell as needed before launching KSA via StarMap:
+   - **Default mode** (no flags set): Loads the mod entry point and prints diagnostic logs; `[KsaDlss] Scaffold loaded. Native bridge ABI 3.` appears in the startup console.
+   - **Enable DLSS Super Resolution**: `$env:KSA_DLSS_NGX = '1'` (defaults to `Quality` mode on restart).
+   - **Enable DLSS Super Resolution + 2× Frame Generation**: Set both `$env:KSA_DLSS_NGX = '1'` and `$env:KSA_DLSS_FG_2X = '1'` (the driver may pause frame interpolation when the game loses focus; the `FG window` log reports the Streamline frame count every 120 successful presents).
 
-> 工程根目录的 `Play-DLSS.cmd`、`Play-DLSS-FG.cmd` 与 `Play-DLSS-Pair.cmd` 为本地测试启动脚本，若在其他机器使用需按需调整其中的 `STARMAP_INSTANCE_PATH` 与 StarMap 运行时路径。
+> `Play-DLSS.cmd`, `Play-DLSS-FG.cmd`, and `Play-DLSS-Pair.cmd` in the repository root are local test launch scripts. Adjust `STARMAP_INSTANCE_PATH` and the StarMap runtime path inside them if running on another machine.
 
-## 开发与诊断开关
+## Development & Diagnostic Flags
 
-以下环境变量用于画质对比、渲染尺寸探测与运动矢量数值回归：
+The following environment variables are used for visual comparison, render-size probing, and motion-vector numerical regression:
 
-| 环境变量 | 作用 |
+| Environment Variable | Description |
 | --- | --- |
-| `KSA_DLSS_NGX=1` | 启用 DLSS 超分辨率管线 |
-| `KSA_DLSS_FG_2X=1` | 启用 DLSS 2× 帧生成（需配合 `KSA_DLSS_NGX=1`） |
-| `KSA_DLSS_SCALE_PROBE=1` | 将场景宽高减半渲染、HUD 仍按交换链尺寸合成（临时跳过 UI 像素剔除以避免错位遮挡），单独开启时走游戏原合成路径 |
-| `KSA_DLSS_COMPARE=1` | 自动 A/B 对比：在飞行场景依次比较静止镜头与水平转镜，记录 GPU 帧时间并保存 4 张含 HUD 截图至测试实例 `exports/screenshots`（对比时应关闭运动诊断开关） |
-| `KSA_DLSS_SEQUENCE_DIR=<目录>` | 启用 NGX 后逐帧录制动态画质序列：在时间戳子目录保存游戏缩放、DLSS、切镜重置历史 DLSS 三组原始帧（预热 32 帧 + 录制 112 帧，第 64 帧视角跳变，1/4 交换链裁切区域，GPU 同步读回） |
-| `KSA_DLSS_MOTION_CHECK=1` | 配合尺寸探针运行相机运动矢量 GPU 回归测试（静止、水平旋转 1°、水平平移 0.1 场景单位，与 CPU 参考值比对，日志 `GPU motion check`，允许误差每轴 0.03 渲染像素） |
-| `KSA_DLSS_PAIR_CHECK=1` | 配合 NGX 与 `KSA_DLSS_MOTION_CHECK=1` 运行双船运动矢量数值回归（日志 `Pair GPU` 报告可见采样、交叠采样、背景及误差）；`Play-DLSS-Pair.cmd` 可在默认 Rocket 场景预览 Gemini7 横移经过效果 |
+| `KSA_DLSS_NGX=1` | Enables the DLSS Super Resolution pipeline |
+| `KSA_DLSS_FG_2X=1` | Enables DLSS 2× Frame Generation (requires `KSA_DLSS_NGX=1`) |
+| `KSA_DLSS_SCALE_PROBE=1` | Renders the scene at half width and height while keeping HUD compositing at swapchain size (temporarily skips UI pixel culling to prevent misaligned occlusion); uses the game's native compositing path when enabled alone |
+| `KSA_DLSS_COMPARE=1` | Automated A/B comparison: compares static camera and horizontal pan in flight view, records GPU frame times, and saves 4 HUD-included screenshots to `exports/screenshots` under the test instance (keep motion diagnostic flags off during comparison) |
+| `KSA_DLSS_SEQUENCE_DIR=<dir>` | Captures frame-by-frame motion quality sequences when NGX is enabled: saves three raw frame sets (game scaling, DLSS, and DLSS with camera-cut history reset) in a timestamped subdirectory (32 warmup frames + 112 captured frames, camera jump at frame 64, 1/4 swapchain crop, synchronous GPU readback) |
+| `KSA_DLSS_MOTION_CHECK=1` | Runs camera motion-vector GPU regression tests with the scale probe (static, 1° horizontal rotation, 0.1 scene-unit horizontal translation; compares against CPU reference values and logs `GPU motion check` with a tolerance of 0.03 render pixels per axis) |
+| `KSA_DLSS_PAIR_CHECK=1` | Runs dual-vessel motion-vector numerical regression alongside NGX and `KSA_DLSS_MOTION_CHECK=1` (`Pair GPU` logs visible samples, overlap samples, background, and errors); `Play-DLSS-Pair.cmd` previews Gemini7 passing laterally across the default Rocket scene |
 
-## 项目结构
+## Project Structure
 
-| 路径 | 说明 |
+| Path | Description |
 | --- | --- |
-| `src/KsaDlss/` | StarMap 入口、渲染管线 Hook、相机/船体运动矢量计算着色器（`.comp`）及 C# 到原生 DLL 互操作 |
-| `native/` | C++ / CMake 原生桥接库（`KsaDlssNative` 与 `KsaFrameGen`），负责 NGX Vulkan 扩展发现、能力查询、超分求值与 Streamline 帧生成 |
-| `mod.toml` | StarMap Mod 清单 |
-| `setup.ps1` | 外部 SDK 自动下载与完整性校验脚本 |
-| `build.ps1` | 托管/原生双端编译与 `KsaDlss.zip` 打包脚本 |
+| `src/KsaDlss/` | StarMap entry point, render pipeline hooks, camera/vessel motion-vector compute shaders (`.comp`), and C#-to-native DLL interop |
+| `native/` | C++ / CMake native bridge libraries (`KsaDlssNative` and `KsaFrameGen`) handling NGX Vulkan extension discovery, capability queries, Super Resolution evaluation, and Streamline Frame Generation |
+| `mod.toml` | StarMap mod manifest |
+| `setup.ps1` | External SDK download and integrity verification script |
+| `build.ps1` | Managed/native build and `KsaDlss.zip` packaging script |
 
-## 相关资源
+## Resources
 
 - [StarMap 0.5.4](https://github.com/StarMapLoader/StarMap/releases/tag/0.5.4)
 - [LunarG Vulkan SDK](https://vulkan.lunarg.com/sdk/home)
 - [NVIDIA DLSS SDK 310.9.16](https://github.com/NVIDIA/DLSS/releases/tag/v310.9.16)
 - [NVIDIA Streamline SDK 2.14.16](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16)
-- [NVIDIA Streamline Vulkan 示例](https://github.com/nvpro-samples/vk_streamline)
+- [NVIDIA Streamline Vulkan Sample](https://github.com/nvpro-samples/vk_streamline)
