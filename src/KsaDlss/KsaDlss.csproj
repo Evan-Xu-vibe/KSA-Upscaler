@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <Reference Include="Brutal.Glfw" HintPath="$(KsaDirectory)/Brutal.Glfw.dll" Private="false" />
+    <Reference Include="Brutal.ImGui" HintPath="$(KsaDirectory)/Brutal.ImGui.dll" Private="false" />
+    <Reference Include="Brutal.Strings" HintPath="$(KsaDirectory)/Brutal.Strings.dll" Private="false" />
     <Reference Include="Brutal.Core" HintPath="$(KsaDirectory)/Brutal.Core.dll" Private="false" />
     <Reference Include="Brutal.ShaderC" HintPath="$(KsaDirectory)/Brutal.ShaderC.dll" Private="false" />
     <Reference Include="Brutal.Render.Common" HintPath="$(KsaDirectory)/Brutal.Render.Common.dll" Private="false" />

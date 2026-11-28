@@ -76,13 +76,13 @@ extern "C" __declspec(dllexport) int KsaFg_Stop()
     return static_cast<int>(slShutdown());
 }
 
-extern "C" __declspec(dllexport) void KsaFg_Report(int enabled)
+extern "C" __declspec(dllexport) void KsaFg_Report(int reportMode)
 {
-    static int previousMode = -1;
+    static int previousMode = -2;
     static unsigned frames{}, presented{}, statusBits{};
-    if (enabled != previousMode) {
+    if (reportMode != previousMode) {
         frames = presented = statusBits = 0;
-        previousMode = enabled;
+        previousMode = reportMode;
     }
     sl::DLSSGState state{};
     const auto result = slDLSSGGetState(sl::ViewportHandle(0), state, nullptr);
@@ -90,8 +90,12 @@ extern "C" __declspec(dllexport) void KsaFg_Report(int enabled)
     presented += state.numFramesActuallyPresented;
     statusBits |= static_cast<unsigned>(state.status);
     if (frames == 120) {
+        char label[16];
+        if (reportMode == 0) std::snprintf(label, sizeof(label), "off");
+        else if (reportMode == -1) std::snprintf(label, sizeof(label), "dynamic");
+        else std::snprintf(label, sizeof(label), "%dx", reportMode);
         std::printf("[KsaDlss] FG window mode=%s renders=%u presented=%u status=%u lastResult=%s\n",
-            enabled ? "2x" : "off", frames, presented, statusBits, sl::getResultAsStr(result));
+            label, frames, presented, statusBits, sl::getResultAsStr(result));
         std::fflush(stdout);
         frames = presented = statusBits = 0;
     }
@@ -188,10 +192,35 @@ extern "C" __declspec(dllexport) int KsaFg_Constants(const CameraFrame* frame)
     return static_cast<int>(slSetConstants(c, *frameToken, sl::ViewportHandle(0)));
 }
 
-extern "C" __declspec(dllexport) int KsaFg_Enable(int enable)
+extern "C" __declspec(dllexport) int KsaFg_Capabilities(int* maxFramesToGenerate, int* dynamicSupported)
 {
+    sl::DLSSGState state{};
+    const auto result = slDLSSGGetState(sl::ViewportHandle(0), state, nullptr);
+    if (result != sl::Result::eOk) return static_cast<int>(result);
+    if (maxFramesToGenerate) *maxFramesToGenerate = static_cast<int>(state.numFramesToGenerateMax);
+    if (dynamicSupported) *dynamicSupported = (state.bIsDynamicMFGSupported == sl::Boolean::eTrue) ? 1 : 0;
+    return 0;
+}
+
+extern "C" __declspec(dllexport) int KsaFg_Configure(int mode, int numFrames, float dynamicTargetFps)
+{
+    sl::DLSSGState state{};
+    const auto stateResult = slDLSSGGetState(sl::ViewportHandle(0), state, nullptr);
+    const unsigned maxFrames = (stateResult == sl::Result::eOk && state.numFramesToGenerateMax >= 1)
+        ? state.numFramesToGenerateMax : 1u;
+
     sl::DLSSGOptions options{};
-    options.mode = enable ? sl::DLSSGMode::eOn : sl::DLSSGMode::eOff;
-    options.numFramesToGenerate = 1;
+    if (mode == 2) {
+        options.mode = sl::DLSSGMode::eDynamic;
+        options.numFramesToGenerate = maxFrames;
+        options.dynamicTargetFrameRate = dynamicTargetFps > 0.0f ? dynamicTargetFps : 0.0f;
+    } else if (mode == 1) {
+        options.mode = sl::DLSSGMode::eOn;
+        const unsigned clamped = numFrames < 1 ? 1u : (static_cast<unsigned>(numFrames) > maxFrames ? maxFrames : static_cast<unsigned>(numFrames));
+        options.numFramesToGenerate = clamped;
+    } else {
+        options.mode = sl::DLSSGMode::eOff;
+        options.numFramesToGenerate = 1;
+    }
     return static_cast<int>(slDLSSGSetOptions(sl::ViewportHandle(0), options));
 }

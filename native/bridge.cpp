@@ -10,8 +10,23 @@ NVSDK_NGX_Parameter* params{};
 NVSDK_NGX_Handle* feature{};
 VkDevice activeDevice{};
 NVSDK_NGX_PerfQuality_Value quality = NVSDK_NGX_PerfQuality_Value_MaxQuality;
+unsigned renderPreset = NVSDK_NGX_DLSS_Hint_Render_Preset_M;
 }
-EXPORT uint32_t KsaDlss_GetAbiVersion() noexcept { return 4; }
+EXPORT uint32_t KsaDlss_GetAbiVersion() noexcept { return 5; }
+EXPORT void KsaDlss_SetPreset(int preset) {
+    switch (preset) {
+        case NVSDK_NGX_DLSS_Hint_Render_Preset_Default:
+        case NVSDK_NGX_DLSS_Hint_Render_Preset_J:
+        case NVSDK_NGX_DLSS_Hint_Render_Preset_K:
+        case NVSDK_NGX_DLSS_Hint_Render_Preset_L:
+        case NVSDK_NGX_DLSS_Hint_Render_Preset_M:
+            renderPreset = static_cast<unsigned>(preset);
+            break;
+        default:
+            renderPreset = NVSDK_NGX_DLSS_Hint_Render_Preset_Default;
+            break;
+    }
+}
 
 EXPORT NVSDK_NGX_Result KsaDlss_Extensions(VkInstance instance, VkPhysicalDevice gpu, const wchar_t* path,
     const wchar_t* cache, uint32_t* count, VkExtensionProperties** names) {
@@ -38,7 +53,14 @@ EXPORT void KsaDlss_Close() {
     feature = nullptr; params = nullptr; activeDevice = nullptr;
 }
 EXPORT NVSDK_NGX_Result KsaDlss_Recommend(int mode, unsigned width, unsigned height, unsigned* rw, unsigned* rh) {
-    if (!params || mode < 0 || mode > 2) return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    if (!params) return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    if (mode != NVSDK_NGX_PerfQuality_Value_MaxPerf &&
+        mode != NVSDK_NGX_PerfQuality_Value_Balanced &&
+        mode != NVSDK_NGX_PerfQuality_Value_MaxQuality &&
+        mode != NVSDK_NGX_PerfQuality_Value_UltraPerformance &&
+        mode != NVSDK_NGX_PerfQuality_Value_DLAA) {
+        return NVSDK_NGX_Result_FAIL_InvalidParameter;
+    }
     unsigned maxW, maxH, minW, minH; float sharpness;
     return NGX_DLSS_GET_OPTIMAL_SETTINGS(params, width, height, static_cast<NVSDK_NGX_PerfQuality_Value>(mode),
         rw, rh, &maxW, &maxH, &minW, &minH, &sharpness);
@@ -71,9 +93,16 @@ EXPORT NVSDK_NGX_Result KsaDlss_Evaluate(VkCommandBuffer cmd, const Image* image
         create.Feature = {images[0].width, images[0].height, images[3].width, images[3].height, quality};
         create.InFeatureCreateFlags = NVSDK_NGX_DLSS_Feature_Flags_IsHDR | NVSDK_NGX_DLSS_Feature_Flags_DepthInverted |
             NVSDK_NGX_DLSS_Feature_Flags_MVLowRes | NVSDK_NGX_DLSS_Feature_Flags_AutoExposure | NVSDK_NGX_DLSS_Feature_Flags_MVJittered;
-        const char* hint = quality == NVSDK_NGX_PerfQuality_Value_MaxQuality ? NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality :
-            quality == NVSDK_NGX_PerfQuality_Value_Balanced ? NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced : NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance;
-        params->Set(hint, unsigned(NVSDK_NGX_DLSS_Hint_Render_Preset_M));
+        const char* hint = NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality;
+        switch (quality) {
+            case NVSDK_NGX_PerfQuality_Value_DLAA: hint = NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA; break;
+            case NVSDK_NGX_PerfQuality_Value_MaxQuality: hint = NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality; break;
+            case NVSDK_NGX_PerfQuality_Value_Balanced: hint = NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced; break;
+            case NVSDK_NGX_PerfQuality_Value_MaxPerf: hint = NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance; break;
+            case NVSDK_NGX_PerfQuality_Value_UltraPerformance: hint = NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraPerformance; break;
+            default: break;
+        }
+        params->Set(hint, renderPreset);
         auto r = NGX_VULKAN_CREATE_DLSS_EXT1(activeDevice, cmd, 1, 1, &feature, params, &create);
         if (NVSDK_NGX_FAILED(r)) return r;
         reset = 1;

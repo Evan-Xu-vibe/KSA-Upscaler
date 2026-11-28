@@ -3,34 +3,19 @@ layout(local_size_x=8, local_size_y=8) in;
 layout(set=1,binding=0,rg16f) uniform image2D motion;
 layout(set=1,binding=1) uniform sampler2D sceneDepth;
 layout(set=1,binding=2) uniform sampler2D vesselDepth;
-layout(set=1,binding=3,std430) buffer Counts { uint visible; uint corrected; vec4 samples[]; } counts;
-layout(push_constant) uniform Params { mat4 previousClip; int countPixels; } params;
+layout(push_constant) uniform Params { mat4 previousClip; } params;
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(motion);
     if (any(greaterThanEqual(p, size))) return;
     float z = texelFetch(vesselDepth, p, 0).r;
-    bool matched = z > 0.0 && z == texelFetch(sceneDepth, p, 0).r;
-    if (params.countPixels >= 2 && all(equal(p % 16, ivec2(0)))) {
-        int index = (p.y / 16) * ((size.x + 15) / 16) + p.x / 16;
-        int stride = ((size.x + 15) / 16) * ((size.y + 15) / 16);
-        if (params.countPixels >= 4) {
-            counts.samples[2 * stride + index].x = texelFetch(sceneDepth, p, 0).r;
-            if (params.countPixels == 5) index += stride;
-        }
-        counts.samples[index] = vec4(imageLoad(motion, p).xy, z, matched ? 1 : 0);
-    }
-    if (!matched) return;
+    if (z <= 0.0 || z != texelFetch(sceneDepth, p, 0).r) return;
     vec2 ndc = (vec2(p) + 0.5) * 2.0 / vec2(size) - 1.0;
     vec4 prev = params.previousClip * vec4(ndc, z, 1.0);
     vec2 delta = vec2(0.0);
     if (prev.w > 0.0) {
         delta = (prev.xy / prev.w - ndc) * 0.5 * vec2(size);
         if (any(isnan(delta)) || any(isinf(delta)) || any(greaterThan(abs(delta), vec2(65504.0)))) delta = vec2(0.0);
-    }
-    if (params.countPixels != 0) {
-        atomicAdd(counts.visible, 1u);
-        if (length(imageLoad(motion, p).xy - delta) > 0.01) atomicAdd(counts.corrected, 1u);
     }
     imageStore(motion, p, vec4(delta, 0.0, 0.0));
 }

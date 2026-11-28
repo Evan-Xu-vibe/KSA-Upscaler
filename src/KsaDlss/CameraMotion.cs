@@ -46,17 +46,15 @@ internal static class CameraMotion
             previousVP = vp;
             previousPosition = position;
             previousCamera = valid ? camera : null;
-            var activePipeline = MotionCheck.Prepare(command, output!, camera, ref history) ?? pipeline!;
             var oldState = depth.GetState();
             command.PipelineBarrier2(depth, new ImageBarrierInfo(depth.HasStencil ? VkImageLayout.DepthStencilReadOnlyOptimal : VkImageLayout.DepthReadOnlyOptimal, VkAccessFlags2.ShaderReadBit, VkPipelineStageFlags2.ComputeShaderBit));
             command.PipelineBarrier2(output!, ImageBarrierInfo.Presets.StorageWriteC);
-            activePipeline.BindPipeline(command, slot, default, default, history);
+            pipeline!.BindPipeline(command, slot, default, default, history);
             command.Dispatch((depth.Width + 7) / 8, (depth.Height + 7) / 8, 1);
-            VesselMotion.Record(command, depth, output!, camera, slot, consecutiveCamera, inverse, lastVP, MotionCheck.Active);
-            MotionCheck.CopySample(command, output!);
+            VesselMotion.Record(command, depth, output!, camera, slot, consecutiveCamera, inverse, lastVP);
             command.PipelineBarrier2(output!, ImageBarrierInfo.Presets.StorageReadC);
             command.PipelineBarrier2(depth, oldState);
-            Ngx.Record(command, depth, output!, !consecutiveCamera || MotionCheck.Active);
+            Ngx.Record(command, depth, output!, !consecutiveCamera);
         }
         catch (Exception e) { failed = true; Console.Error.WriteLine($"[KsaDlss] Camera motion disabled: {e}"); }
     }
@@ -96,7 +94,6 @@ internal static class CameraMotion
         device.WaitIdle();
         Ngx.Release();
         VesselMotion.Release();
-        MotionCheck.Release();
         pipeline?.Destroy(device);
         output?.Dispose();
         if (shader?.Shader is { } module) device.DestroyShaderModule(module, null);

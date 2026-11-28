@@ -9,17 +9,7 @@
 - **DLSS 超分辨率（NGX / Vulkan）**：默认使用 `Quality` 档位与模型预设 `M`（约 2/3 内部渲染分辨率，例如 2560×1440 输出对应 1707×960 场景渲染），输入包含 HDR 场景颜色、反向深度、低分辨率运动矢量与 32 相投影抖动，并将全分辨率输出送回游戏色调映射与 HUD 合成。
 - **DLSS 2× 帧生成（Streamline）**：基于 NVIDIA Streamline 从主视口提取深度、运动矢量、相机参数与全分辨率无 HUD 场景颜色，在 SDR 透视场景中启用 2× 插帧；HDR、正交视图及游戏原生缩放自动回退原始帧呈现。
 - **自研相机与船体运动矢量管线**：在主视口抗锯齿前读取场景深度生成 `RG16F` 相机运动矢量（天空仅计相机旋转），并自动修正飞行主视口内不透明船体的刚体运动；多船同屏时按部件实例范围重绘深度匹配并写入各自运动矢量（编辑器、缺少连续历史的船体及未覆盖透明材质沿用相机运动矢量）。
-- **实时快捷键切换与 A/B 对照**：支持游戏内一键切换档位、对比 DLSS 与同分辨率游戏缩放，以及独立开关帧生成。
-
-## 游戏内快捷键
-
-游戏窗口处于焦点状态时可使用以下快捷键：
-
-| 按键 | 功能 |
-| --- | --- |
-| `F8` | 在当前档位的 DLSS 与同内部渲染尺寸的游戏原生缩放之间切换 |
-| `F9` | 循环切换 DLSS 档位：`Quality` → `Balanced` → `Performance` → `Quality`（按 NGX 推荐尺寸重建场景并重置历史） |
-| `F10` | 在帧生成模式下单独开关 DLSS 2× 帧生成（仅 SDR 透视场景生效） |
+- **游戏内中英文设置界面**：通过顶部菜单栏 `Mods -> KSA DLSS` 打开设置窗口，支持实时开关 DLSS 超分辨率、切换质量档位（`Quality` / `Balanced` / `Performance`）、开关 2× 帧生成、查看实时分辨率与状态、切换中英文界面并持久化启动配置。
 
 ## 环境要求
 
@@ -61,8 +51,8 @@
 
 ## 安装与使用
 
-1. 解压 `artifacts\KsaDlss.zip`，将 `KsaDlss` 文件夹复制到 StarMap 测试配置的 `mods` 目录。
-2. 在该配置的 `manifest.toml` 中启用 Mod：
+1. 解压 `artifacts\KsaDlss.zip`，将 `KsaDlss` 文件夹复制到 StarMap 实例的 `mods` 目录。
+2. 在该实例的 `manifest.toml` 中启用 Mod：
 
 ```toml
 [[mods]]
@@ -70,32 +60,18 @@ id = "KsaDlss"
 enabled = true
 ```
 
-3. 启动前在 PowerShell 中按需设置环境变量，再通过 StarMap 启动 KSA：
-   - **默认模式**（未设置开关）：仅加载入口并输出诊断日志，启动控制台可见 `[KsaDlss] Scaffold loaded. Native bridge ABI 3.`。
-   - **启用 DLSS 超分**：`$env:KSA_DLSS_NGX = '1'`（重启默认使用 `Quality` 模式）。
-   - **启用 DLSS 超分 + 2× 帧生成**：同时设置 `$env:KSA_DLSS_NGX = '1'` 与 `$env:KSA_DLSS_FG_2X = '1'`（游戏失焦时驱动可能暂停插帧；日志 `FG window` 按每 120 次成功呈现汇总 Streamline 报告帧数）。
+3. 通过 StarMap 启动 KSA 后，打开顶部菜单栏 **`Mods -> KSA DLSS`**：
+   - 设置保存在 `%LOCALAPPDATA%\KsaDlss\settings.json`。
+   - 勾选 **启动时加载 DLSS (NGX)**（以及按需勾选 **启动时加载 2x 帧生成 (Streamline)**）并重启游戏即可启用。
+   - 也支持在启动前通过环境变量（`KSA_DLSS_NGX=1`、`KSA_DLSS_FG_2X=1`）覆盖启动开关，或直接使用根目录的 `Play-DLSS.cmd` / `Play-DLSS-FG.cmd` 启动。
 
-> 工程根目录的 `Play-DLSS.cmd`、`Play-DLSS-FG.cmd` 与 `Play-DLSS-Pair.cmd` 为本地测试启动脚本，若在其他机器使用需按需调整其中的 `STARMAP_INSTANCE_PATH` 与 StarMap 运行时路径。
-
-## 开发与诊断开关
-
-以下环境变量用于画质对比、渲染尺寸探测与运动矢量数值回归：
-
-| 环境变量 | 作用 |
-| --- | --- |
-| `KSA_DLSS_NGX=1` | 启用 DLSS 超分辨率管线 |
-| `KSA_DLSS_FG_2X=1` | 启用 DLSS 2× 帧生成（需配合 `KSA_DLSS_NGX=1`） |
-| `KSA_DLSS_SCALE_PROBE=1` | 将场景宽高减半渲染、HUD 仍按交换链尺寸合成（临时跳过 UI 像素剔除以避免错位遮挡），单独开启时走游戏原合成路径 |
-| `KSA_DLSS_COMPARE=1` | 自动 A/B 对比：在飞行场景依次比较静止镜头与水平转镜，记录 GPU 帧时间并保存 4 张含 HUD 截图至测试实例 `exports/screenshots`（对比时应关闭运动诊断开关） |
-| `KSA_DLSS_SEQUENCE_DIR=<目录>` | 启用 NGX 后逐帧录制动态画质序列：在时间戳子目录保存游戏缩放、DLSS、切镜重置历史 DLSS 三组原始帧（预热 32 帧 + 录制 112 帧，第 64 帧视角跳变，1/4 交换链裁切区域，GPU 同步读回） |
-| `KSA_DLSS_MOTION_CHECK=1` | 配合尺寸探针运行相机运动矢量 GPU 回归测试（静止、水平旋转 1°、水平平移 0.1 场景单位，与 CPU 参考值比对，日志 `GPU motion check`，允许误差每轴 0.03 渲染像素） |
-| `KSA_DLSS_PAIR_CHECK=1` | 配合 NGX 与 `KSA_DLSS_MOTION_CHECK=1` 运行双船运动矢量数值回归（日志 `Pair GPU` 报告可见采样、交叠采样、背景及误差）；`Play-DLSS-Pair.cmd` 可在默认 Rocket 场景预览 Gemini7 横移经过效果 |
+> 工程根目录的 `Play-DLSS.cmd` 与 `Play-DLSS-FG.cmd` 为本地启动脚本，若在其他机器使用需按需调整其中的 `STARMAP_INSTANCE_PATH` 与 StarMap 运行时路径。
 
 ## 项目结构
 
 | 路径 | 说明 |
 | --- | --- |
-| `src/KsaDlss/` | StarMap 入口、渲染管线 Hook、相机/船体运动矢量计算着色器（`.comp`）及 C# 到原生 DLL 互操作 |
+| `src/KsaDlss/` | StarMap 入口、设置界面、渲染管线 Hook、相机/船体运动矢量计算着色器（`.comp`）及 C# 到原生 DLL 互操作 |
 | `native/` | C++ / CMake 原生桥接库（`KsaDlssNative` 与 `KsaFrameGen`），负责 NGX Vulkan 扩展发现、能力查询、超分求值与 Streamline 帧生成 |
 | `mod.toml` | StarMap Mod 清单 |
 | `setup.ps1` | 外部 SDK 自动下载与完整性校验脚本 |

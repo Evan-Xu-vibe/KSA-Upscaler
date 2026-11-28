@@ -1,17 +1,23 @@
 using System;
 using System.Runtime.InteropServices;
 using StarMap.API;
+using StarMap.API.Services;
 
 namespace KsaDlss;
 
 [StarMapMod]
-public sealed class ModEntry
+public sealed class ModEntry(IModMenuService modMenu)
 {
-    private const uint ExpectedNativeAbiVersion = 4;
+    private const uint ExpectedNativeAbiVersion = 5;
+    private IDisposable? menuItem;
 
     [StarMapBeforeMain]
     public void OnBeforeMain()
     {
+        ModSettings.Load();
+        menuItem ??= modMenu.AddModMenuItem("KSA DLSS", SettingsWindow.Toggle);
+        SettingsWindow.Install();
+
         try
         {
             uint nativeAbiVersion = GetNativeAbiVersion();
@@ -23,16 +29,30 @@ public sealed class ModEntry
             }
 
             Console.WriteLine($"[KsaDlss] Scaffold loaded. Native bridge ABI {nativeAbiVersion}.");
-            if (FrameInterpolation.Requested || Environment.GetEnvironmentVariable("KSA_DLSS_FG_PRESENT") == "1") FramePresentation.Install();
-            if (Ngx.Requested) Ngx.Install();
-            if (Ngx.Requested || Environment.GetEnvironmentVariable("KSA_DLSS_SCALE_PROBE") == "1")
+            if (FrameInterpolation.Requested) FramePresentation.Install();
+            if (Ngx.Requested)
+            {
+                Ngx.Install();
                 ScaleProbe.Install();
+            }
+
+
         }
         catch (Exception error) when (
             error is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
             Console.Error.WriteLine($"[KsaDlss] Native bridge unavailable: {error.Message}");
         }
+    }
+
+    [StarMapAfterGui]
+    public void OnAfterGui(double dt) => SettingsWindow.Draw();
+
+    [StarMapUnload]
+    public void OnUnload()
+    {
+        menuItem?.Dispose();
+        menuItem = null;
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
