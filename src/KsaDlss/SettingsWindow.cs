@@ -178,6 +178,30 @@ internal static class SettingsWindow
                 : $"FG Hardware: up to {FrameInterpolation.MaxMultiplier}x" + (FrameInterpolation.DynamicSupported ? ", Dynamic supported" : "");
             ImGui.TextDisabled(hwText);
         }
+
+        if (FrameInterpolation.HasMeasuredFps)
+        {
+            if (FramePresentation.Active)
+            {
+                string fpsText = zh
+                    ? $"帧率：渲染 {FrameInterpolation.MeasuredRenderFps:F1} FPS -> 输出 {FrameInterpolation.MeasuredOutputFps:F1} FPS（实测 {FrameInterpolation.MeasuredMultiplier:F2}x）"
+                    : $"FPS: Render {FrameInterpolation.MeasuredRenderFps:F1} -> Output {FrameInterpolation.MeasuredOutputFps:F1} ({FrameInterpolation.MeasuredMultiplier:F2}x)";
+                ImGui.Text(fpsText);
+
+                if (FrameInterpolation.LastStatusBits != 0)
+                {
+                    ImGui.TextColored(new float4(1f, 0.8f, 0.2f, 1f), zh
+                        ? $"FG 驱动状态码：0x{FrameInterpolation.LastStatusBits:X}"
+                        : $"FG Driver Status: 0x{FrameInterpolation.LastStatusBits:X}");
+                }
+            }
+            else
+            {
+                ImGui.Text(zh
+                    ? $"帧率：渲染 {FrameInterpolation.MeasuredRenderFps:F1} FPS"
+                    : $"FPS: Render {FrameInterpolation.MeasuredRenderFps:F1}");
+            }
+        }
     }
 
     private static void DrawRuntimeSection(bool zh)

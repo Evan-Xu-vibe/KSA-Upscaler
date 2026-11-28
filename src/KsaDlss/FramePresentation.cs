@@ -24,7 +24,7 @@ internal static unsafe class FramePresentation
     [DllImport("KsaFrameGen.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern int KsaFg_Start(string directory);
     [DllImport("KsaFrameGen.dll")] private static extern int KsaFg_Stop();
-    [DllImport("KsaFrameGen.dll")] private static extern void KsaFg_Report(int reportMode);
+    [DllImport("KsaFrameGen.dll")] private static extern int KsaFg_Report(int reportMode, out uint status);
     [DllImport("sl.interposer.dll", ExactSpelling = true)]
     private static extern VkResult vkCreateInstance(VkInstanceCreateInfo* info, VkAllocationCallbacks* allocator, VkInstance* result);
 
@@ -119,7 +119,11 @@ internal static unsafe class FramePresentation
     private static VkGetDeviceProcAddr GetDeviceLoader(PfnVkVoidFunction _) => deviceLoader;
     private static void AfterPresent(VkResult __result)
     {
-        if (Active && __result == VkResult.Success) KsaFg_Report(FrameInterpolation.ReportMode);
+        if (Active && __result == VkResult.Success)
+        {
+            int presented = KsaFg_Report(FrameInterpolation.ReportMode, out uint status);
+            FrameInterpolation.RecordFrame(presented, status);
+        }
     }
     private static void Stop()
     {

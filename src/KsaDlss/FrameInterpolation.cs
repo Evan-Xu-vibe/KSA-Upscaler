@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Brutal.Numerics;
 using KSA;
@@ -14,6 +15,9 @@ internal static class FrameInterpolation
     private static int appliedMode, appliedFrames;
     private static float appliedTargetFps;
     private static bool enabled, prepared, failed;
+    private static long statsWindowStart;
+    private static int statsRenders, statsPresented;
+    private static uint statsStatusBits;
     private static Camera? previousCamera;
     private static double3 origin, previousPosition;
     private static float4x4 previousVP;
@@ -35,6 +39,11 @@ internal static class FrameInterpolation
     internal static int MaxMultiplier { get; private set; } = 2;
     internal static bool DynamicSupported { get; private set; }
     internal static bool CapabilitiesQueried { get; private set; }
+    internal static bool HasMeasuredFps { get; private set; }
+    internal static double MeasuredRenderFps { get; private set; }
+    internal static double MeasuredOutputFps { get; private set; }
+    internal static double MeasuredMultiplier { get; private set; } = 1.0;
+    internal static uint LastStatusBits { get; private set; }
 
     internal static int SelectedMultiplier
     {
@@ -74,8 +83,42 @@ internal static class FrameInterpolation
         selectedMultiplier = multiplier;
         ModSettings.Current.FrameGenMultiplier = multiplier;
         ModSettings.Save();
+        ResetStatsWindow();
         string desc = multiplier == 0 ? "off" : multiplier == -1 ? "dynamic" : $"{multiplier}x";
         Console.WriteLine($"[KsaDlss] Frame generation mode: {desc}");
+    }
+
+    internal static void RecordFrame(int presented, uint status)
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (statsWindowStart == 0)
+        {
+            statsWindowStart = now;
+            statsRenders = 0;
+            statsPresented = 0;
+            statsStatusBits = 0;
+        }
+        statsRenders++;
+        statsPresented += Math.Max(1, presented);
+        statsStatusBits |= status;
+        double elapsed = (now - statsWindowStart) / (double)Stopwatch.Frequency;
+        if (elapsed >= 0.5)
+        {
+            MeasuredRenderFps = statsRenders / elapsed;
+            MeasuredOutputFps = statsPresented / elapsed;
+            MeasuredMultiplier = (double)statsPresented / statsRenders;
+            LastStatusBits = statsStatusBits;
+            HasMeasuredFps = true;
+            ResetStatsWindow();
+        }
+    }
+
+    private static void ResetStatsWindow()
+    {
+        statsWindowStart = 0;
+        statsRenders = 0;
+        statsPresented = 0;
+        statsStatusBits = 0;
     }
 
     internal static void SetDynamicTargetFps(int fps)
@@ -183,6 +226,7 @@ internal static class FrameInterpolation
             appliedMode = 0;
             appliedFrames = 0;
             appliedTargetFps = 0f;
+            ResetStatsWindow();
         }
         previousCamera = null;
         prepared = false;

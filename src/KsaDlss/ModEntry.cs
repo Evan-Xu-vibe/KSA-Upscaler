@@ -46,7 +46,12 @@ public sealed class ModEntry(IModMenuService modMenu)
     }
 
     [StarMapAfterGui]
-    public void OnAfterGui(double dt) => SettingsWindow.Draw();
+    public void OnAfterGui(double dt)
+    {
+        if (!FramePresentation.Active)
+            FrameInterpolation.RecordFrame(1, 0);
+        SettingsWindow.Draw();
+    }
 
     [StarMapUnload]
     public void OnUnload()

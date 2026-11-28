@@ -76,7 +76,7 @@ extern "C" __declspec(dllexport) int KsaFg_Stop()
     return static_cast<int>(slShutdown());
 }
 
-extern "C" __declspec(dllexport) void KsaFg_Report(int reportMode)
+extern "C" __declspec(dllexport) int KsaFg_Report(int reportMode, unsigned int* outStatus)
 {
     static int previousMode = -2;
     static unsigned frames{}, presented{}, statusBits{};
@@ -86,9 +86,13 @@ extern "C" __declspec(dllexport) void KsaFg_Report(int reportMode)
     }
     sl::DLSSGState state{};
     const auto result = slDLSSGGetState(sl::ViewportHandle(0), state, nullptr);
+    const unsigned status = (result == sl::Result::eOk) ? static_cast<unsigned>(state.status) : 0u;
+    const unsigned framePresented = (result == sl::Result::eOk && state.numFramesActuallyPresented > 0)
+        ? state.numFramesActuallyPresented : 1u;
+    if (outStatus) *outStatus = status;
     ++frames;
-    presented += state.numFramesActuallyPresented;
-    statusBits |= static_cast<unsigned>(state.status);
+    presented += framePresented;
+    statusBits |= status;
     if (frames == 120) {
         char label[16];
         if (reportMode == 0) std::snprintf(label, sizeof(label), "off");
@@ -99,6 +103,7 @@ extern "C" __declspec(dllexport) void KsaFg_Report(int reportMode)
         std::fflush(stdout);
         frames = presented = statusBits = 0;
     }
+    return static_cast<int>(framePresented);
 }
 extern "C" __declspec(dllexport) VkResult KsaFg_CreateSurface(VkInstance instance, HWND window, VkSurfaceKHR* surface)
 {
